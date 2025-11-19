@@ -44,7 +44,6 @@ const state = {
         loading: false,
         error: null
     },
-    //googleApiKey: "AIzaSyDdzcYY1YZjM95Q2yWEEDBhiBNq5BCvw6Y", // API key de Google
     searchResults: [],
     highlightedProject: null,
     highlightedTask: null
