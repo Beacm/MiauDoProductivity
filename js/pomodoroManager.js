@@ -12,6 +12,7 @@ function startPomodoro() {
         
         if (state.pomodoro.timeLeft <= 0) {
             clearInterval(state.pomodoro.timerInterval);
+            state.pomodoro.isRunning = false;
             
             if (state.pomodoro.isFocus) {
                 state.pomodoro.sessionsCompleted++;
@@ -26,7 +27,11 @@ function startPomodoro() {
             }
             
             updatePomodoroDisplay();
-            startPomodoro();
+            
+            // Reiniciar automáticamente después de la alerta
+            setTimeout(() => {
+                startPomodoro();
+            }, 100);
             return;
         }
         
@@ -48,6 +53,7 @@ function resetPomodoro() {
     state.pomodoro.isRunning = false;
     clearInterval(state.pomodoro.timerInterval);
     
+    // Resetear al tiempo correspondiente según el modo actual
     state.pomodoro.timeLeft = state.pomodoro.isFocus ? state.pomodoro.focusTime : state.pomodoro.breakTime;
     
     document.getElementById('start-pomodoro').style.display = 'inline-block';
@@ -57,33 +63,56 @@ function resetPomodoro() {
 }
 
 function updatePomodoroDisplay() {
+    // Actualizar display del timer
     const minutes = Math.floor(state.pomodoro.timeLeft / 60);
     const seconds = state.pomodoro.timeLeft % 60;
     
     document.getElementById('timer-display').textContent = 
         `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
     
+    // Actualizar barra de progreso
     const totalTime = state.pomodoro.isFocus ? state.pomodoro.focusTime : state.pomodoro.breakTime;
     const progress = ((totalTime - state.pomodoro.timeLeft) / totalTime) * 100;
-    document.getElementById('pomodoro-progress').style.width = `${progress}%`;
     
-    document.getElementById('sessions-completed').textContent = state.pomodoro.sessionsCompleted;
+    const progressBar = document.getElementById('pomodoro-progress');
+    if (progressBar) {
+        progressBar.style.width = `${Math.min(progress, 100)}%`;
+    }
     
-    const totalHours = Math.floor(state.pomodoro.totalStudyTime / 3600);
-    const totalMinutes = Math.floor((state.pomodoro.totalStudyTime % 3600) / 60);
-    document.getElementById('total-study-time').textContent = 
-        `${totalHours}:${totalMinutes.toString().padStart(2, '0')}`;
+    // Actualizar sesiones completadas
+    const sessionsElement = document.getElementById('sessions-completed');
+    if (sessionsElement) {
+        sessionsElement.textContent = state.pomodoro.sessionsCompleted;
+    }
+    
+    // Actualizar tiempo total de estudio
+    const totalStudyElement = document.getElementById('total-study-time');
+    if (totalStudyElement) {
+        const totalHours = Math.floor(state.pomodoro.totalStudyTime / 3600);
+        const totalMinutes = Math.floor((state.pomodoro.totalStudyTime % 3600) / 60);
+        totalStudyElement.textContent = 
+            `${totalHours.toString().padStart(2, '0')}:${totalMinutes.toString().padStart(2, '0')}`;
+    }
+    
+    // Actualizar indicador de modo (focus/break)
+    const modeIndicator = document.getElementById('pomodoro-mode');
+    if (modeIndicator) {
+        modeIndicator.textContent = state.pomodoro.isFocus ? 'Modo: Enfoque' : 'Modo: Descanso';
+    }
 }
 
 function openPomodoroSettings() {
     const modal = document.getElementById('pomodoro-settings-modal');
     
-    document.getElementById('focus-hours').value = Math.floor(state.pomodoro.focusTime / 3600);
-    document.getElementById('focus-minutes').value = Math.floor((state.pomodoro.focusTime % 3600) / 60);
-    document.getElementById('break-hours').value = Math.floor(state.pomodoro.breakTime / 3600);
-    document.getElementById('break-minutes').value = Math.floor((state.pomodoro.breakTime % 3600) / 60);
-    document.getElementById('target-hours').value = Math.floor(state.pomodoro.targetTime / 3600);
-    document.getElementById('target-minutes').value = Math.floor((state.pomodoro.targetTime % 3600) / 60);
+    // Convertir segundos a horas y minutos para los inputs
+    document.getElementById('focus-minutes').value = Math.floor(state.pomodoro.focusTime / 60);
+    document.getElementById('break-minutes').value = Math.floor(state.pomodoro.breakTime / 60);
+    
+    // Para el tiempo objetivo (target)
+    const targetHours = Math.floor(state.pomodoro.targetTime / 3600);
+    const targetMinutes = Math.floor((state.pomodoro.targetTime % 3600) / 60);
+    document.getElementById('target-hours').value = targetHours;
+    document.getElementById('target-minutes').value = targetMinutes;
     
     // Add event listeners to modal buttons
     const closeBtn = modal.querySelector('.close-modal');
@@ -98,19 +127,35 @@ function openPomodoroSettings() {
 }
 
 function savePomodoroSettings() {
-    const focusHours = parseInt(document.getElementById('focus-hours').value) || 0;
-    const focusMinutes = parseInt(document.getElementById('focus-minutes').value) || 0;
-    const breakHours = parseInt(document.getElementById('break-hours').value) || 0;
-    const breakMinutes = parseInt(document.getElementById('break-minutes').value) || 0;
+    // Obtener valores de focus y break en minutos
+    const focusMinutes = parseInt(document.getElementById('focus-minutes').value) || 25;
+    const breakMinutes = parseInt(document.getElementById('break-minutes').value) || 5;
     const targetHours = parseInt(document.getElementById('target-hours').value) || 0;
     const targetMinutes = parseInt(document.getElementById('target-minutes').value) || 0;
     
-    state.pomodoro.focusTime = (focusHours * 3600) + (focusMinutes * 60);
-    state.pomodoro.breakTime = (breakHours * 3600) + (breakMinutes * 60);
+    // Convertir a segundos
+    state.pomodoro.focusTime = focusMinutes * 60;
+    state.pomodoro.breakTime = breakMinutes * 60;
     state.pomodoro.targetTime = (targetHours * 3600) + (targetMinutes * 60);
     
+    // Actualizar el tiempo restante según el modo actual
     state.pomodoro.timeLeft = state.pomodoro.isFocus ? state.pomodoro.focusTime : state.pomodoro.breakTime;
     
+    // Si el temporizador estaba corriendo, reiniciarlo con los nuevos tiempos
+    if (state.pomodoro.isRunning) {
+        pausePomodoro();
+    }
+    
     closeModal('pomodoro-settings-modal');
+    updatePomodoroDisplay();
+}
+
+// Función para inicializar el Pomodoro (llamar al cargar la página)
+function initPomodoro() {
+    // Asegurarse de que los tiempos estén inicializados correctamente
+    if (!state.pomodoro.focusTime) state.pomodoro.focusTime = 25 * 60; // 25 minutos por defecto
+    if (!state.pomodoro.breakTime) state.pomodoro.breakTime = 5 * 60;  // 5 minutos por defecto
+    if (!state.pomodoro.timeLeft) state.pomodoro.timeLeft = state.pomodoro.focusTime;
+    
     updatePomodoroDisplay();
 }
