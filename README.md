@@ -107,7 +107,7 @@ php -S localhost:8000
 
 1. **Clona el repositorio:**
 ```bash
-git clone https://github.com/tu-usuario/miaudo.git
+git clone https://github.com/Beacm/MiauDoProductivity.git
 cd miaudo
 ```
 
